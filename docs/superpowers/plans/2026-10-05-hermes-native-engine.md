@@ -2,7 +2,7 @@
 
 The user rejected another partial reimplementation. Replace the production conversation engine with the pinned upstream AIAgent rather than copying selected mechanisms. Keep the existing database tools, authorization, result/artifact store and HTTP/SSE endpoints as an adapter.
 
-Pinned upstream: NousResearch/hermes-agent e473f5a9c976a0b5bc292aa415dae28c638a47c3.
+Pinned upstream: NousResearch/hermes-agent e473f5a9c976a0b5bc292aa415dae28c638a47c3. (작성 당시 pin. 현재 번들은 5894e750 — 2026-10 동기화)
 
 - Separate Python 3.14 environment and pinned editable source checkout; existing Python 3.11 backend remains intact.
 - One subprocess per active run; upstream registry receives only the backend's explicitly exposed tool schemas. RPC dispatch goes through the existing ToolExecutor, never raw DB credentials in generated code.

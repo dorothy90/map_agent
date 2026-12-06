@@ -2,7 +2,7 @@
 
 Goal: Preserve the existing backend integrations while aligning the tool/skill/context/investigation loop with the verified upstream architecture. This is not installation of the entire Hermes product.
 
-Reference: NousResearch/hermes-agent e473f5a9c976a0b5bc292aa415dae28c638a47c3.
+Reference: NousResearch/hermes-agent e473f5a9c976a0b5bc292aa415dae28c638a47c3. (작성 당시 pin. 현재 번들은 5894e750 — 2026-10 동기화)
 
 ## Source comparison
 
