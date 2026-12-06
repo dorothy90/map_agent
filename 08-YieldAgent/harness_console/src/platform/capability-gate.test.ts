@@ -52,3 +52,20 @@ it('wire gate also blocks calls that bypass the public API and keeps response fr
   const reply = JSON.stringify({ jsonrpc: '2.0', id: 'approval-1', result: { choice: 'once' } })
   gated.send(reply); expect(socket.sent).toEqual([reply])
 })
+
+it('lets the original gateway carry session.redirect while old mode keeps it disabled', async () => {
+  const send = vi.fn().mockResolvedValue({ status: 'redirected' })
+  const params = { session_id: 's', execution_generation: 1, text: 'fix' }
+  await expect(gateRequest(send, 'authority', () => true)('session.redirect', params)).resolves.toEqual({ status: 'redirected' })
+  expect(send).toHaveBeenCalledExactlyOnceWith('session.redirect', params, undefined, undefined)
+  send.mockClear()
+  await expect(gateRequest(send, 'authority')('session.redirect', params)).rejects.toMatchObject({ code: -32004 })
+  expect(send).not.toHaveBeenCalled()
+
+  const { gateSocket } = await import('./capability-gate')
+  const { FakeWebSocket } = await import('./fake-websocket')
+  const socket = new FakeWebSocket('wss://fake')
+  const frame = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'session.redirect', params })
+  gateSocket(socket as unknown as WebSocket, 'authority', () => true).send(frame)
+  expect(socket.sent).toEqual([frame])
+})

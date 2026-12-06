@@ -103,8 +103,9 @@ export function useBusyInputMode({
     targetProfile
   ])
 
+  // Unloaded policy stays null: busy Enter waits instead of acting on a guessed mode.
   const loadedMode = loaded?.owner === owner && loaded.connection === connection && loaded.sessionId === requestSessionId
     ? loaded.mode
-    : 'steer'
+    : null
   return { mode: gatewayState === 'open' ? configured ?? loadedMode : null, setMode }
 }

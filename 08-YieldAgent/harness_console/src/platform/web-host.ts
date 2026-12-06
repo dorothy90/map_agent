@@ -25,6 +25,7 @@ export class WebHostAdapter {
   readonly gateway: HermesGateway
   readonly rpcMode: RpcMode
   capabilities: unknown = null
+  originalGateway: boolean | null = null
   private readonly basePath: string
   private readonly location: URL
   private readonly fetcher: typeof fetch
@@ -52,7 +53,10 @@ export class WebHostAdapter {
       socketFactory: () => this.dialSocket!,
     })
     // Public check precedes canonical prerequisite attachments. The socket gate checks translated calls too.
-    this.gateway.request = gateRequest(this.gateway.request.bind(this.gateway), this.rpcMode)
+    this.gateway.request = gateRequest(this.gateway.request.bind(this.gateway), this.rpcMode, () => this.originalGateway === true)
+    this.gateway.onEvent(event => {
+      if (event.type === 'gateway.ready') this.originalGateway = (event.payload as Record<string, unknown> | undefined)?.chat_mode === 'original'
+    })
     this.gateway.onState(state => {
       if (state === 'open') this.openedAt = Date.now()
       if ((state === 'closed' || state === 'error') && !this.stopped) this.scheduleReconnect()
@@ -144,9 +148,10 @@ export class WebHostAdapter {
     // Construct before shared connect marks itself connecting. A synchronous factory
     // failure then leaves the original client retryable without patching its state machine.
     const factory = this.options.socketFactory ?? ((url: string, protocols?: string[]) => new WebSocket(url, protocols))
-    const socket = gateSocket(factory(dial.url, dial.protocols), this.rpcMode)
+    const socket = gateSocket(factory(dial.url, dial.protocols), this.rpcMode, () => this.originalGateway === true)
     this.dialSocket = socket
     this.capabilities = null
+    this.originalGateway = null
     try {
       await this.gateway.connect(dial.url)
     } catch (error) {

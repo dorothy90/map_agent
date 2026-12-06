@@ -65,7 +65,7 @@ export function useWebSession(host: WebHostAdapter, showingSkills = false) {
   const getRouteToken = useCallback(() => locationRef.current, [])
   const getRoutedStoredSessionId = useCallback(() => routeSessionId(locationRef.current), [])
   const requestGateway = useCallback(<T,>(method:string, params?:Record<string,unknown>, timeoutMs?:number) => host.gateway.request<T>(method,params,timeoutMs), [host])
-  const {refreshSessions,loadMoreSessions,hasMoreSessions} = useWebSessionList()
+  const {refreshSessions,loadMoreSessions,hasMoreSessions} = useWebSessionList(host)
   const sessions = useSessionActions({...cache, activeSessionId, selectedStoredSessionId, busyRef, creatingSessionRef, getRouteToken, getRoutedStoredSessionId, navigate, requestGateway, routedSessionId:routeSessionId(location.pathname)})
   // H wiring.tsx:784-801: cache supplies activeSessionIdRef, selectedStoredSessionIdRef and runtimeIdByStoredSessionIdRef.
   useRouteResume({...cache,activeSessionId,creatingSessionRef,currentView:showingSkills ? 'skills' : 'chat',freshDraftReady:useStore($freshDraftReady),gatewayState,locationPathname:location.pathname,
@@ -88,6 +88,10 @@ export function useWebSession(host: WebHostAdapter, showingSkills = false) {
   const steerWebPrompt = useCallback(async (text: string, mode: 'interrupt' | 'steer' = 'steer') => {
     if (mode === 'steer') {
       return actions.steerPrompt(text, 'steer')
+    }
+    // The original gateway corrects the running turn in place (session.redirect), like Hermes desktop.
+    if (host.originalGateway) {
+      return actions.redirectPrompt(text, 'interrupt')
     }
     if (replacementRef.current) {
       return false
@@ -116,8 +120,8 @@ export function useWebSession(host: WebHostAdapter, showingSkills = false) {
       replacementRef.current = false
       setReplacing(false)
     }
-  }, [actions.interruptRun, actions.steerPrompt, actions.submitText, cache.activeSessionIdRef,
-    cache.selectedStoredSessionIdRef, getRouteToken, requestGateway])
+  }, [actions.interruptRun, actions.redirectPrompt, actions.steerPrompt, actions.submitText, cache.activeSessionIdRef,
+    cache.selectedStoredSessionIdRef, getRouteToken, host, requestGateway])
   const hydrate = useCallback(async (_attempts?:number, storedId?:string|null) => {
     const id = storedId ?? cache.selectedStoredSessionIdRef.current
     if (id) await sessions.resumeSession(id,false)

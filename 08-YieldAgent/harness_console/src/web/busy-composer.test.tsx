@@ -41,9 +41,12 @@ afterEach(() => {
   clearSessionDraft(sessionId)
 })
 
-function mountComposer(configured: 'steer' | 'queue' | 'interrupt' = 'steer') {
+function mountComposer(configured: 'steer' | 'queue' | 'interrupt' | Error = 'steer', activeSessionId: string | null = sessionId) {
   const gateway = new HermesGateway()
-  const request = vi.spyOn(gateway, 'request').mockResolvedValue({ value: configured })
+  const request = configured instanceof Error
+    ? vi.spyOn(gateway, 'request').mockRejectedValue(configured)
+    : vi.spyOn(gateway, 'request').mockImplementation(async (method, params) =>
+      ({ value: method === 'config.set' ? params?.value : configured }) as never)
   const onSteer = vi.fn<NonNullable<ChatBarProps['onSteer']>>().mockResolvedValue(true)
   const onSubmit = vi.fn<ChatBarProps['onSubmit']>().mockResolvedValue(true)
 
@@ -67,7 +70,7 @@ function mountComposer(configured: 'steer' | 'queue' | 'interrupt' = 'steer') {
                 onSteer={onSteer}
                 onSubmit={onSubmit}
                 queueSessionKey={sessionId}
-                sessionId={sessionId}
+                sessionId={activeSessionId ?? undefined}
                 state={state}
               />
             </WebPresentationProvider>
@@ -87,12 +90,50 @@ function mountComposer(configured: 'steer' | 'queue' | 'interrupt' = 'steer') {
   return { editor, enter, onSteer, onSubmit, request, setBusy: (busy: boolean) => view.rerender(<Harness busy={busy} />) }
 }
 
+const busyChip = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'While a run is active' })
+
 it('keeps the busy editor enabled and sends plain Enter as steer', async () => {
   const { editor, enter, onSteer, onSubmit } = mountComposer()
   expect(editor.getAttribute('contenteditable')).toBe('true')
+  await waitFor(() => expect(busyChip().value).toBe('steer'))
   enter('Use the earlier date')
   await waitFor(() => expect(onSteer).toHaveBeenCalledExactlyOnceWith('Use the earlier date', 'steer'))
   expect(onSubmit).not.toHaveBeenCalled()
+})
+
+it('shows the server busy mode before any session exists and queues plain Enter mid-turn', async () => {
+  const { enter, onSteer, onSubmit, request, setBusy } = mountComposer('queue', null)
+  await waitFor(() => expect(busyChip().value).toBe('queue'))
+  expect(request).toHaveBeenCalledWith('config.get', { key: 'busy' })
+  enter('after this answer')
+  expect(await screen.findByText('after this answer')).not.toBeNull()
+  expect(onSteer).not.toHaveBeenCalled()
+  expect(onSubmit).not.toHaveBeenCalled()
+  setBusy(false)
+  await waitFor(() => expect(onSubmit.mock.calls.map(([text]) => text)).toEqual(['after this answer']))
+})
+
+it('saves a chip change through config.set and routes the next busy Enter by it', async () => {
+  const { enter, onSteer, request } = mountComposer('steer')
+  await waitFor(() => expect(busyChip().value).toBe('steer'))
+  fireEvent.change(busyChip(), { target: { value: 'interrupt' } })
+  await waitFor(() => expect(busyChip().value).toBe('interrupt'))
+  expect(request).toHaveBeenCalledWith('config.set', { key: 'busy', value: 'interrupt' })
+  enter('stop and do this instead')
+  await waitFor(() => expect(onSteer).toHaveBeenCalledExactlyOnceWith('stop and do this instead', 'interrupt'))
+})
+
+it('never acts on a guessed busy mode when the setting cannot be read', async () => {
+  vi.useFakeTimers()
+  const { editor, enter, onSteer, onSubmit, request } = mountComposer(new Error('invalid_params'))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(request.mock.calls.filter(([method]) => method === 'config.get')).toHaveLength(3)
+  expect(screen.queryByRole('combobox', { name: 'While a run is active' })).toBeNull()
+  enter('do not steer this')
+  await vi.advanceTimersByTimeAsync(100)
+  expect(onSteer).not.toHaveBeenCalled()
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(editor.textContent).toBe('do not steer this')
 })
 
 it('queues modified Enter, removes a visible row, and drains the rest in order', async () => {
@@ -123,7 +164,7 @@ it('queues modified Enter, removes a visible row, and drains the rest in order',
 it('keeps the draft when interrupt-and-send fails, without admitting it to the queue', async () => {
   const { editor, enter, onSteer, onSubmit, setBusy } = mountComposer('interrupt')
   onSteer.mockResolvedValue(false)
-  await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('interrupt'))
+  await waitFor(() => expect(busyChip().value).toBe('interrupt'))
   enter('Keep these words')
   await waitFor(() => {
     expect(onSteer).toHaveBeenCalledExactlyOnceWith('Keep these words', 'interrupt')

@@ -100,7 +100,7 @@ export function ComposerControls({
 
   if (web) {
     return <div className="web-composer-actions">
-      {onBusyModeChange && <WebBusyModeSelect disabled={disabled} mode={busyMode ?? 'steer'} onChange={onBusyModeChange} />}
+      {onBusyModeChange && busyMode && <WebBusyModeSelect disabled={disabled} mode={busyMode} onChange={onBusyModeChange} />}
       <button className="web-send-button" type="submit" title={showStop ? '중지' : '보내기'} aria-label={showStop ? '중지' : '보내기'} data-web-stop={showStop || undefined} disabled={disabled || !canSubmit} onClick={() => recordAction(showStop ? 'composer.cancel' : 'composer.send', 'click')}>
         {showStop ? <StopIcon size={14} aria-hidden="true"/> : <ArrowUp size={18} aria-hidden="true"/>}
       </button>

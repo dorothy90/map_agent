@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { WebHostAdapter } from '../platform/web-host'
+import type { SessionInfo } from '@/types/hermes'
 import { listSessions } from '@/api/sessions'
 import { setSessions, setSessionsLoading, setSessionsLoadError } from '@/store/session'
 
@@ -11,7 +13,7 @@ function isTemporaryFailure(error: unknown) {
 }
 
 /** H use-session-list-actions:328-520, narrowed to a single profile without cron refresh. */
-export function useWebSessionList() {
+export function useWebSessionList(host?: WebHostAdapter) {
   const [hasMoreSessions, setHasMoreSessions] = useState(false)
   const limit = useRef(40)
   const generation = useRef(0)
@@ -27,10 +29,16 @@ export function useWebSessionList() {
       needsRecovery.current = false
       setSessionsLoading(true)
       try {
-        const result = await listSessions(limit.current, 1, 'exclude', 'recent')
+        if (host && host.originalGateway===null) {
+          await host.gateway.request('session.list',{limit:1})
+          if(host.originalGateway===null) host.originalGateway=false
+        }
+        const result = host?.originalGateway
+          ? await originalSessionList(host, limit.current)
+          : await listSessions(limit.current, 1, 'exclude', 'recent')
         if (request !== generation.current) return
         setSessions(result.sessions)
-        setHasMoreSessions(result.sessions.length < result.total)
+        setHasMoreSessions('hasMore' in result ? result.hasMore : result.sessions.length < result.total)
         setSessionsLoadError(false)
       } catch (error) {
         if (request !== generation.current) return
@@ -44,7 +52,7 @@ export function useWebSessionList() {
       }
     }
     await load(0)
-  }, [])
+  }, [host])
 
   useEffect(() => {
     const recover = () => { if (needsRecovery.current) void refreshSessions() }
@@ -60,4 +68,16 @@ export function useWebSessionList() {
 
   const loadMoreSessions = useCallback(async () => { limit.current += 40; await refreshSessions() }, [refreshSessions])
   return {refreshSessions, loadMoreSessions, hasMoreSessions}
+}
+
+export async function originalSessionList(host: WebHostAdapter, limit: number) {
+  const count = Math.min(limit, 200)
+  const feeds = await Promise.all(['live','stored'].map(scope =>
+    host.gateway.request<{sessions: Array<Partial<SessionInfo> & {session_id: string; running?: boolean}>}>(
+      'session.list', {limit: count, scope})))
+  const unique = new Map([...feeds].reverse().flatMap(feed => feed.sessions).map(row => [row.session_id, row]))
+  const rows = [...unique.values()].sort((a,b) => (b.started_at ?? 0)-(a.started_at ?? 0))
+  // The native picker supplies sidebar metadata, not the legacy REST usage counters.
+  const sessions = rows.slice(0,count).map(row => ({...row,id:row.session_id,is_active:row.running===true}) as SessionInfo)
+  return {sessions,hasMore:count<200 && (rows.length>count || feeds.some(feed => feed.sessions.length===count))}
 }

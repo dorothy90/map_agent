@@ -21,6 +21,7 @@ it('fails closed without a resolver', () => {
 })
 it('normalizes default create options on the composed host', async () => {
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
+ host.originalGateway=false
  vi.spyOn(host,'connect').mockImplementation(() => new Promise(() => {}))
  const request=vi.spyOn(host.gateway,'request').mockResolvedValue({})
  render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host}/>)
@@ -44,6 +45,7 @@ it('renders server sessions and only implemented calls after connection', async 
  vi.useFakeTimers()
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  const request=vi.spyOn(host.gateway,'request').mockRejectedValue(new Error('offline'))
  const api=vi.spyOn(host,'api').mockImplementation(async call => call.path.includes('/messages') ? {session_id:'saved',messages:[{role:'user',content:'Original question'}]} : {sessions:[{id:'saved',title:'Saved session',source:'cli',started_at:0,last_active:0,message_count:1}],total:1})
  render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host}/>)
@@ -72,6 +74,7 @@ it('groups only assigned chats under the project even when it has the same name 
  vi.useFakeTimers()
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  vi.spyOn(host.gateway,'request').mockResolvedValue({})
  const row={source:'cli',started_at:0,last_active:0,message_count:1}
  vi.spyOn(host,'api').mockImplementation(async call => call.path.includes('/messages')
@@ -93,6 +96,7 @@ it('opens mobile search and returns keyboard focus when the drawer closes', asyn
  try {
   const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
   vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
   vi.spyOn(host,'api').mockResolvedValue({sessions:[],total:0})
   render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host}/>)
   await act(async () => {await vi.advanceTimersByTimeAsync(100)})
@@ -116,6 +120,7 @@ it('routes a sidebar click through HashRouter, resumes and keeps selection until
  window.history.replaceState(null,'',`#${NEW_CHAT_ROUTE}`)
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  const request=vi.spyOn(host.gateway,'request').mockImplementation(async method => {
    if(method==='session.resume') return {session_id:'runtime-alice-result',session_key:'alice-result',resumed:'alice-result',messages:[],message_count:0,running:false,info:{}}
    return {}
@@ -178,6 +183,7 @@ it('opens a direct skill-library link and starts an editable skill request in a 
  window.history.replaceState(null,'','#/?view=skills')
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  vi.spyOn(host,'api').mockResolvedValue({sessions:[],total:0})
  const request=vi.spyOn(host.gateway,'request').mockResolvedValue({})
  const fetcher=vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({skills:[]})))
@@ -198,6 +204,7 @@ it.each(['', '저장된 오래된 제목'])('loads title then first-question hea
  window.history.replaceState(null,'',`#${sessionRoute('old-session')}`)
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  vi.spyOn(JsonRpcGatewayClient.prototype,'request').mockImplementation(async method => method==='session.title' ? {title:serverTitle} : {})
  vi.spyOn(host.gateway,'request').mockImplementation(async method => method==='session.resume' ? {session_id:'old-session',session_key:'old-session',messages:[],running:false,info:{}} : {})
  vi.spyOn(host,'api').mockImplementation(async call => call.path.includes('/messages') ? {session_id:'old-session',messages:[{id:1,role:'user',content:'Older original question'}]} : {sessions:[],total:0})
@@ -230,6 +237,7 @@ it.each(['save','cancel','empty','failure'])('inline rename: %s through the stor
  window.history.replaceState(null,'',`#${sessionRoute('saved')}`)
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  const request=vi.spyOn(JsonRpcGatewayClient.prototype,'request').mockImplementation(async method => {
   if(method==='session.title'){
    if(mode==='failure')throw new Error('Title already exists')
@@ -271,6 +279,7 @@ it.each([undefined,'  '])('shows neutral loading then a trimmed first question f
  window.history.replaceState(null,'',`#${NEW_CHAT_ROUTE}`)
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  const request=vi.spyOn(host.gateway,'request').mockResolvedValue({})
  let finish!: (value:unknown) => void
  const history=new Promise(resolve => {finish=resolve})
@@ -304,7 +313,13 @@ it('keeps a pushed auto-title and a subsequent manual rename across older list r
   render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host}/>)
   await act(flush)
   const socket=FakeWebSocket.instances.at(-1)!
-  await act(async () => {socket.open();await flush()})
+  await act(async () => {
+   socket.open();await flush()
+   const handshake=socket.request('session.list')!
+   socket.serverFrame({jsonrpc:'2.0',id:handshake.id,result:{sessions:[]}})
+   await flush()
+   socket.sent.splice(0)
+  })
   expect(screen.getByRole('heading',{name:'새 대화'})).toBeTruthy()
   const deferList=async () => {
    const snapshot=list()
@@ -350,6 +365,7 @@ it.each(['archive','delete','cancel'])('session menu removes an open row after %
  window.history.replaceState(null,'',`#${sessionRoute('saved')}`)
  const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
  vi.spyOn(host,'connect').mockResolvedValue()
+ host.originalGateway=false
  const request=vi.spyOn(JsonRpcGatewayClient.prototype,'request').mockResolvedValue({})
  vi.spyOn(host.gateway,'request').mockResolvedValue({session_id:'saved',session_key:'saved',messages:[],running:false,info:{}})
  vi.spyOn(host,'api').mockResolvedValue({sessions:[{id:'saved',title:'관리할 대화',message_count:0}, {id:'archived',title:'보관된 대화',archived:true}, {id:'deleted',title:'삭제된 대화',deleted:true}],total:3})

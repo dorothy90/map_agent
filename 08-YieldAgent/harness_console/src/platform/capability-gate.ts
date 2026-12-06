@@ -11,16 +11,18 @@ export function capabilityError(method: string, mode: RpcMode): JsonRpcGatewayEr
     reason: policy?.reason ?? 'unknown_method_or_mode', feature: policy?.feature ?? method, upstream: '5894e750',
   } })
 }
+// Canonical methods the original gateway serves that the old-mode manifest leaves disabled.
+const ORIGINAL_ONLY = new Set(['session.mutate', 'session.redirect'])
 export type RpcRequest = <T>(method: string, params?: Record<string, unknown>, timeoutMs?: number, signal?: AbortSignal) => Promise<T>
-export function gateRequest(request: RpcRequest, mode: RpcMode): RpcRequest {
+export function gateRequest(request: RpcRequest, mode: RpcMode, original = () => false): RpcRequest {
   return (method, params, timeoutMs, signal) => {
-    const error = capabilityError(method, mode)
+    const error = original() && ORIGINAL_ONLY.has(method) ? null : capabilityError(method, mode)
     return error ? Promise.reject(error) : request(method, params, timeoutMs, signal)
   }
 }
 
 /** Gate at the wire as well: canonical translation and channel-owned negotiation bypass public request(). */
-export function gateSocket(socket: WebSocket, mode: RpcMode): WebSocket {
+export function gateSocket(socket: WebSocket, mode: RpcMode, original = () => false): WebSocket {
   const events = new EventTarget()
   for (const name of ['open', 'close', 'error', 'message']) socket.addEventListener(name, event => {
     if (name === 'message') events.dispatchEvent(new MessageEvent(name, { data: (event as MessageEvent).data }))
@@ -35,7 +37,7 @@ export function gateSocket(socket: WebSocket, mode: RpcMode): WebSocket {
     if (key === 'send') return (data: string) => {
       const frame = JSON.parse(data)
       // Responses to server requests have no method and pass through.
-      const error = frame.method ? capabilityError(frame.method, mode) : null
+      const error = frame.method && !(original() && ORIGINAL_ONLY.has(frame.method)) ? capabilityError(frame.method, mode) : null
       if (!error) return target.send(data)
       if (frame.id !== undefined) queueMicrotask(() => events.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ jsonrpc: '2.0', id: frame.id, error: { code: error.code, message: error.message, data: error.data } }) })))
     }

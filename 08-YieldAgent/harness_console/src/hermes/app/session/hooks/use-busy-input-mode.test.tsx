@@ -95,7 +95,7 @@ it('uses only the current owner config and ignores a late response from the prev
     useBusyInputMode({ sessionId: 'runtime', storedSessionId: null, requestGateway: request })
   )
 
-  expect(hook.result.current.mode).toBe('steer')
+  expect(hook.result.current.mode).toBeNull()
   act(() => $activeGatewayProfile.set('other'))
   await waitFor(() => expect(hook.result.current.mode).toBe('steer'))
   await act(async () => resolveOld({ value: 'queue' }))
@@ -118,7 +118,7 @@ it('defaults to steer when the principal has no saved preference', async () => {
   const hook = renderHook(() => useBusyInputMode({
     sessionId: null, storedSessionId: null, requestGateway: request, principalScoped: true
   }))
-  expect(hook.result.current.mode).toBe('steer')
+  expect(hook.result.current.mode).toBeNull()
   await act(async () => { await Promise.resolve() })
   expect(request).toHaveBeenCalledExactlyOnceWith('config.get', { key: 'busy' })
   expect(hook.result.current.mode).toBe('steer')

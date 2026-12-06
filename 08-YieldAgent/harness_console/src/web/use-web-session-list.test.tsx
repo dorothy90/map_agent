@@ -45,3 +45,47 @@ it('recovers when connectivity returns after the automatic retries have ended', 
   await act(async () => { window.dispatchEvent(new Event('online')) })
   expect($sessionsLoadError.get()).toBe(false)
 })
+
+it('reads original sidebar sessions from the owner after the ready ping', async () => {
+ const {WebHostAdapter}=await import('../platform/web-host')
+ const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
+ const request=vi.spyOn(host.gateway,'request').mockImplementation(async (method,params) => {
+  if(method==='session.list' && params?.limit===1) {host.originalGateway=true;return {}}
+  return {sessions:params?.scope==='live'
+   ? [{session_id:'a',title:'Native',started_at:2,running:true}]
+   : [{session_id:'a',title:'Native',started_at:2},{session_id:'b',title:'Stored',started_at:1}]}
+ })
+ const hook=renderHook(() => useWebSessionList(host))
+ await act(() => hook.result.current.refreshSessions())
+ expect(listSessions).not.toHaveBeenCalled()
+ expect(request.mock.calls[0][0]).toBe('session.list')
+ expect($sessions.get().map(row => row.id)).toEqual(['a','b'])
+ expect($sessionsLoadError.get()).toBe(false)
+ host.close()
+})
+
+it('keeps live row state and exposes another page when combined native feeds exceed the limit', async () => {
+ const {WebHostAdapter}=await import('../platform/web-host')
+ const {originalSessionList}=await import('./use-web-session-list')
+ const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
+ vi.spyOn(host.gateway,'request').mockImplementation(async (_method,params) => ({sessions:[
+  {session_id:'same',started_at:100,running:params?.scope==='live'},
+  ...Array.from({length:29},(_,i) => ({session_id:String(params?.scope)+i,started_at:50-i}))
+ ]}))
+ const result=await originalSessionList(host,40)
+ expect(result.sessions).toHaveLength(40)
+ expect(result.sessions[0]).toMatchObject({id:'same',is_active:true})
+ expect(result.hasMore).toBe(true)
+ host.close()
+})
+
+it('does not read the old REST list when the server mode handshake fails', async () => {
+ const {WebHostAdapter}=await import('../platform/web-host')
+ const host=new WebHostAdapter({rpcMode:'authority',location:{href:'http://localhost/'},reconnect:false})
+ vi.spyOn(host.gateway,'request').mockRejectedValue(new Error('not ready'))
+ const hook=renderHook(() => useWebSessionList(host))
+ await act(() => hook.result.current.refreshSessions())
+ expect(listSessions).not.toHaveBeenCalled()
+ expect($sessionsLoadError.get()).toBe(true)
+ host.close()
+})
