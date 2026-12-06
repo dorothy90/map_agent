@@ -115,8 +115,8 @@ def test_validate_exact_map_members_before_writing(boards, monkeypatch):
     board, events = boards
     maps = import_module('harness.tools.load_wafer_maps')
     db = sqlite3.connect(':memory:')
-    db.execute('CREATE TABLE MAP (LOT_ID TEXT, WF_ID INT, LOT_CD TEXT, OPER_DET_DESC TEXT)')
-    db.executemany('INSERT INTO MAP VALUES (?, ?, ?, ?)', [
+    db.execute('CREATE TABLE DF_BIN_JSON (LOT_ID TEXT, WF_ID INT, LOT_CD TEXT, OPER_DET_DESC TEXT)')
+    db.executemany('INSERT INTO DF_BIN_JSON VALUES (?, ?, ?, ?)', [
         ('A', 1, '4SA', 'Cold'), ('A', 1, '4SA', 'Hot'), ('A', 2, '4SS', 'Hot'), ('B', 2, '4SA', 'Cold')])
 
     class FixtureConnection:

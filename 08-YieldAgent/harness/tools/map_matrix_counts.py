@@ -100,7 +100,7 @@ def summarize_matrix(rows, spec, is_fail, source_id, matrix, lot_ids, wf_ids, di
                                   (identity, product, lot, wafer, g, issue)).rowcount
             if not inserted:
                 if db.execute("SELECT g,issue FROM measurements WHERE id=?", (identity,)).fetchone() != (g, issue):
-                    raise ValueError('Rows for the same MAP measurement disagree on its matrix axes. '
+                    raise ValueError('Rows for the same DF_BIN_JSON measurement disagree on its matrix axes. '
                                      'Check the source rows before assigning this measurement to a group.')
                 duplicates += 1
                 continue
@@ -147,7 +147,7 @@ def summarize_matrix(rows, spec, is_fail, source_id, matrix, lot_ids, wf_ids, di
                                        wafer_count=nw, measurement_count=nm, observation_count=observed,
                                        fail_count=failed, fail_rate=failed/observed if observed else None))
                 manifest.append(dict(**evidence, map_type='cummap', group_id=group_id, member_count=nm,
-                    grouping_mode='explicit_groups', measurement_policy='All distinct MAP measurements, including retests',
+                    grouping_mode='explicit_groups', measurement_policy='All distinct DF_BIN_JSON measurements, including retests',
                     numerator_mode='selected_bins' if spec.selected_bins else 'defined_fail_bins',
                     numerator_bins_json=json.dumps(sorted(set(spec.selected_bins))), source_result_ids_json=json.dumps([source_id])))
 

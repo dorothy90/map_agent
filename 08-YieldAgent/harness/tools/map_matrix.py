@@ -1,4 +1,4 @@
-"""Bind schema-validated MAP and process-history axes to each source measurement."""
+"""Bind schema-validated DF_BIN_JSON and process-history axes to each source measurement."""
 from collections import defaultdict
 from datetime import date
 from functools import lru_cache
@@ -13,13 +13,13 @@ from ..types import Contract
 
 
 class MatrixAxis(Contract):
-    source: Literal['map', 'legend'] = Field(description='map = MAP measurement, legend = DF_WF_LEGEND process visit.')
+    source: Literal['map', 'legend'] = Field(description='map = DF_BIN_JSON measurement, legend = DF_WF_LEGEND process visit.')
     field: str = Field(min_length=1, max_length=128, description=(
-        'Exact scalar column name from list_tables for the source. MAP.WF_ID is the wafer slot across LOTs.'))
+        'Exact scalar column name from list_tables for the source. DF_BIN_JSON.WF_ID is the wafer slot across LOTs.'))
     operation: str | None = Field(default=None, min_length=1, max_length=500, description=(
         'For legend only, the manufacturing process name or ID as requested. On no unique match check its process list.'))
     bucket: Literal['day', 'iso_week', 'month'] | None = Field(default=None, description=(
-        'Optional time bucket on an explicit date/time field. MAP.END_TM uses the map measurement end, '
+        'Optional time bucket on an explicit date/time field. DF_BIN_JSON.END_TM uses the map measurement end, '
         'legend.END_TM uses the selected process visit end.'))
 
     @model_validator(mode='after')
@@ -34,7 +34,7 @@ class MapMatrix(Contract):
     columns: MatrixAxis
 
 
-_TABLES = {'map': 'MAP', 'legend': 'DF_WF_LEGEND'}
+_TABLES = {'map': 'DF_BIN_JSON', 'legend': 'DF_WF_LEGEND'}
 _TIME_FORMATS = {'day': 'YYYY-MM-DD', 'iso_week': 'IYYY-"W"IW', 'month': 'YYYY-MM'}
 
 
@@ -62,7 +62,7 @@ def _kind(data_type):
 
 def resolve_matrix(cursor, args):
     cursor.execute("""SELECT table_name,column_name,data_type FROM USER_TAB_COLUMNS
-        WHERE table_name IN ('MAP','DF_WF_LEGEND') ORDER BY column_id""")
+        WHERE table_name IN ('DF_BIN_JSON','DF_WF_LEGEND') ORDER BY column_id""")
     columns = { (table, name): _kind(typ) for table, name, typ in cursor.fetchall() if _kind(typ) }
     operations = {}
     matrix = {}

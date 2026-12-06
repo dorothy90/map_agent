@@ -24,9 +24,9 @@ def database():
         CREATE TABLE USER_TAB_COLUMNS (table_name, column_name, data_type);
         INSERT INTO USER_TAB_COLUMNS VALUES ('DF_WF_LEGEND','EQP_ID','VARCHAR2'),
                                             ('DF_WF_LEGEND','PORT_NO','VARCHAR2'),
-                                            ('MAP','WF_ID','NUMBER'), ('MAP','MAP_VAL_JSON','CLOB');
+                                            ('DF_BIN_JSON','WF_ID','NUMBER'), ('DF_BIN_JSON','MAP_VAL_JSON','CLOB');
         ALTER TABLE USER_TAB_COLUMNS ADD column_id INTEGER;
-        CREATE TABLE MAP (lot_cd,oper_det_desc,lot_id,wf_id,start_tm,end_tm,map_val_json);
+        CREATE TABLE DF_BIN_JSON (lot_cd,oper_det_desc,lot_id,wf_id,start_tm,end_tm,map_val_json);
         CREATE TABLE DF_WF_LEGEND (lot_cd,lot_id,wf_id,oper_id,oper_det_desc,eqp_id,port_no);
         INSERT INTO DF_WF_LEGEND VALUES ('P','L','1','01','V','A','2'), ('P','L','1','01','V','B','1'),
                                         ('P','L','2','01','V','A','2'), ('P','L','2','01','V','A','2'),
@@ -34,7 +34,7 @@ def database():
                                         ('P','L','2','02','Q','other','9');
     """)
     payload = json.dumps({"MAP": ["0,0,?,?"]})
-    db.executemany("INSERT INTO MAP VALUES ('P','TEST','L',?,1,?,?)",
+    db.executemany("INSERT INTO DF_BIN_JSON VALUES ('P','TEST','L',?,1,?,?)",
                    [(1, 1, payload), (2, 1, payload), (2, 1, payload), (2, 2, payload),
                     (3, 1, payload), (4, 1, payload)])
     return db
@@ -94,11 +94,11 @@ def test_matrix_schema_excludes_competing_group_and_validates_source():
 
 def test_duplicate_map_identity_with_different_axis_value_cannot_silently_choose_first():
     db = database()
-    db.execute("ALTER TABLE MAP ADD fab_id")
-    db.execute("INSERT INTO USER_TAB_COLUMNS VALUES ('MAP','FAB_ID','VARCHAR2',10)")
-    db.execute("UPDATE MAP SET fab_id='F1'")
-    db.execute("UPDATE MAP SET fab_id='F2' WHERE rowid=3")
-    with pytest.raises(ValueError, match='same MAP measurement'):
+    db.execute("ALTER TABLE DF_BIN_JSON ADD fab_id")
+    db.execute("INSERT INTO USER_TAB_COLUMNS VALUES ('DF_BIN_JSON','FAB_ID','VARCHAR2',10)")
+    db.execute("UPDATE DF_BIN_JSON SET fab_id='F1'")
+    db.execute("UPDATE DF_BIN_JSON SET fab_id='F2' WHERE rowid=3")
+    with pytest.raises(ValueError, match='same DF_BIN_JSON measurement'):
         result(db, axis("map","FAB_ID"), axis("map","WF_ID"))
 
 
@@ -109,7 +109,7 @@ def test_matrix_spills_without_losing_counts_across_flushes(monkeypatch):
     good = result(db, *request_axes)
     assert len(good.tables[1].rows) == 1
     assert good.tables[1].rows[0]["observation_count"] == 2
-    db.execute("UPDATE MAP SET map_val_json=? WHERE wf_id=2",
+    db.execute("UPDATE DF_BIN_JSON SET map_val_json=? WHERE wf_id=2",
                (json.dumps({"MAP": ["0,0,?,?", "0,1,?,?"]}),))
     out = result(db, *request_axes)
     assert [(cell['observation_count'], cell['fail_count']) for cell in out.tables[1].rows] == [(2, 0), (2, 0)]
@@ -119,7 +119,7 @@ def test_matrix_spills_without_losing_counts_across_flushes(monkeypatch):
 def test_matrix_spool_preserves_full_coordinate_table(tmp_path):
     import hashlib
     db = database()
-    db.execute("UPDATE MAP SET map_val_json=? WHERE wf_id=2",
+    db.execute("UPDATE DF_BIN_JSON SET map_val_json=? WHERE wf_id=2",
                (json.dumps({"MAP": [f'0,{i},?,?' for i in range(100)]}),))
     request_axes = (axis("legend","PORT_NO", operation="Q"), axis("map","WF_ID"))
     cells = result(db, *request_axes).tables[1].rows

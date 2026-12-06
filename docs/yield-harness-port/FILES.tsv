@@ -2897,7 +2897,7 @@ path	destination	class	role	sha256	mode	bytes
 08-YieldAgent/harness/tools/list_tables.py	08-YieldAgent/harness/tools/list_tables.py	required	Oracle 테이블·컬럼 정보	24b6ed6e319010ceecfee3fcdb8961211386fe90648df50d57d944680720fe0f	100644	3613
 08-YieldAgent/harness/tools/load_wafer_maps.py	08-YieldAgent/harness/tools/load_wafer_maps.py	required	load_wafer_maps 개별 맵·누적 맵 조회	346202ac6bd2e870881ed789e10d48f37d767ca5051c5839360fc583c8d46e38	100644	35011
 08-YieldAgent/harness/tools/lot_history.py	08-YieldAgent/harness/tools/lot_history.py	required	LOT 이력 읽기 전용 네이티브 도구	44e73fe7c6d441d8ae611a269f1a25fefe07843da050705ed174174703d159a1	100644	10482
-08-YieldAgent/harness/tools/map_aggregate.py	08-YieldAgent/harness/tools/map_aggregate.py	required	원본 MAP에서 그룹별 좌표 집계	3541843eb219e2a7daa779380853f703ad0ff0e1bbdb47e39a01ea2b653a6983	100644	11583
+08-YieldAgent/harness/tools/map_aggregate.py	08-YieldAgent/harness/tools/map_aggregate.py	required	원본 DF_BIN_JSON에서 그룹별 좌표 집계	3541843eb219e2a7daa779380853f703ad0ff0e1bbdb47e39a01ea2b653a6983	100644	11583
 08-YieldAgent/harness/tools/map_aggregate_plot.py	08-YieldAgent/harness/tools/map_aggregate_plot.py	required	누적 맵 Plotly 시각화	adcd88a08cc03b745a4b4c101aa5bebcede2b11ddc89d34983f5022b211828bf	100644	3453
 08-YieldAgent/harness/tools/map_bin_plot.py	08-YieldAgent/harness/tools/map_bin_plot.py	required	기억한 그룹별 개별 측정의 좌표·BIN 표시	4b712928122a1b5667ac2263792498a6c4f61fb631c21a645943e8ebdd40305d	100644	5600
 08-YieldAgent/harness/tools/map_matrix.html	08-YieldAgent/harness/tools/map_matrix.html	required	조회 결과의 행·열별 맵과 화면 템플릿	62323d804d5fd70e57f77d68cf040cbf1cf25f15eee94678a25aef3e3a982965	100644	14656

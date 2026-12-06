@@ -47,13 +47,13 @@ def test_unknown_measurement_reports_only_db_candidates_without_changing_request
     connection = MagicMock()
     connection.__enter__.return_value.cursor.return_value.__enter__.return_value = cursor
     monkeypatch.setattr(maps, "_connection", lambda: connection)
-    with pytest.raises(ValueError, match="No MAP measurement date") as error:
+    with pytest.raises(ValueError, match="No DF_BIN_JSON measurement date") as error:
         maps.recent_map_window("product-B", "wrong name", 4)
     assert '["Measurement Z", "Stage Δ"]' in str(error.value)
     query, options_query = cursor.execute.call_args_list
     assert query.args[1] == {"lot_cd": "product-B", "oper": "wrong name"}
     sql, binds = options_query.args
-    assert "DISTINCT OPER_DET_DESC FROM MAP WHERE LOT_CD = :lot_cd" in sql
+    assert "DISTINCT OPER_DET_DESC FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd" in sql
     assert "FETCH FIRST 12 ROWS ONLY" in sql
     assert binds == {"lot_cd": "product-B"}
 

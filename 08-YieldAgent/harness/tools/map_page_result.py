@@ -1,4 +1,4 @@
-"""Publish sequential MAP pages as one session-owned result."""
+"""Publish sequential DF_BIN_JSON pages as one session-owned result."""
 from collections import Counter, defaultdict
 from contextlib import ExitStack
 from functools import partial
@@ -22,8 +22,8 @@ def map_summary(args, facts, *, complete_scan=False, pages=1):
         if args.start_time is not None or args.end_time is not None:
             lo = args.start_time.isoformat() if args.start_time else "-∞"
             hi = args.end_time.isoformat() if args.end_time else "+∞"
-            dates = f"MAP.{args.time_column.upper()} [{lo}, {hi})"
-        parts.append(f"Oracle MAP 대조 완료. 확정 연결 키 lot_summary.lot_id = MAP.LOT_ID, "
+            dates = f"DF_BIN_JSON.{args.time_column.upper()} [{lo}, {hi})"
+        parts.append(f"Oracle DF_BIN_JSON 대조 완료. 확정 연결 키 lot_summary.lot_id = DF_BIN_JSON.LOT_ID, "
                      f"검사 {args.oper or '전체 검사'}, {dates}. 전체 대상 {len(args.lot_ids)} LOT 중 "
                      f"일치 {matched}, 맵 없음 {len(args.lot_ids) - matched}.")
     if complete_scan:
@@ -105,7 +105,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
             last = page
 
     if last is None:
-        raise ValueError("MAP reader returned no page or empty result")
+        raise ValueError("DF_BIN_JSON reader returned no page or empty result")
     facts = last.scope["wafer_maps"].copy()
     incomplete = facts["truncated"] or scan_error is not None
     missing = facts["missing_requests"].copy()
@@ -160,7 +160,7 @@ async def run_map_query(run_blocking, function, *args):
 
         def open_source(path):
             if path.parent != directory:
-                raise ValueError("Unexpected MAP spool location")
+                raise ValueError("Unexpected DF_BIN_JSON spool location")
             if os.name == "nt":
                 # Windows refuses to unlink an open file when the workspace closes.
                 stream = tempfile.TemporaryFile()

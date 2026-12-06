@@ -182,7 +182,7 @@ def _validate_map_members(groups, lot_cd, oper):
     selection = LoadWaferMapsInput(wafer_groups=groups, lot_cd=lot_cd)
     where, binds = _filters(selection)
     with _connection() as connection, connection.cursor() as cursor:
-        cursor.execute(f'SELECT DISTINCT LOT_ID, WF_ID, OPER_DET_DESC FROM MAP WHERE {where}', binds)
+        cursor.execute(f'SELECT DISTINCT LOT_ID, WF_ID, OPER_DET_DESC FROM DF_BIN_JSON WHERE {where}', binds)
         actual = {}
         for lot, wafer, inspection in cursor.fetchall():
             actual.setdefault((lot, wafer), set()).add(inspection)
@@ -194,7 +194,7 @@ def _validate_map_members(groups, lot_cd, oper):
                 missing.append(dict(lot_id=group.lot_id, wf_id=wf, available_inspections=sorted(
                     inspection for inspection in inspections or () if inspection is not None)))
     if missing:
-        raise ValueError('No changes saved. MAP has no matching measurement for these exact LOT_ID/WF_ID pairs '
+        raise ValueError('No changes saved. DF_BIN_JSON has no matching measurement for these exact LOT_ID/WF_ID pairs '
                          f'with product={lot_cd!r}, inspection={oper!r}: '
                          + json.dumps(missing, ensure_ascii=False))
 

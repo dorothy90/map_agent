@@ -67,7 +67,7 @@ def test_empty_and_unavailable_lot_selections_never_query_map(monkeypatch):
             yield row
     store = SimpleNamespace(observation=AsyncMock(return_value=history), iter_table_rows=empty_rows)
     ctx = SimpleNamespace(run={'principal_id': 'p', 'session_id': 's'}, store=store)
-    monkeypatch.setattr(maps, 'run_blocking', lambda *args: pytest.fail('unexpected MAP lookup'))
+    monkeypatch.setattr(maps, 'run_blocking', lambda *args: pytest.fail('unexpected DF_BIN_JSON lookup'))
     selection = maps.LoadWaferMapsInput(lot_result_id='history-id', oper='PT1C TEST')
     result = asyncio.run(maps.load_wafer_maps(selection, ctx))
     assert result.status == 'empty' and result.scope['selected_lot_count'] == 0

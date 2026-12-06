@@ -6,9 +6,9 @@
 
 ## 사용자가 확인한 사내 업무 정의
 
-- 데이터 단위(사용자 확인, 2026-11-06): MAP은 die level data이고, DF_WF_ALL_PRB_V2는 wafer level data다. wafer 수율·파라미터 조회에는 DF_WF_ALL_PRB_V2만 사용하며, DF_DIE_TO_WF_YLD는 더 이상 사용하지 않으므로 조회하지 않는다.
-- 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 MAP.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. MAP의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
-- 일별 wafer 수율 조회에는 DF_WF_ALL_PRB_V2의 wafer 단위 데이터를 사용한다. die 위치·심볼·map 분석에는 MAP을 사용한다. MAP 행 수를 wafer 수로 세거나 wafer 수율 조회를 die 데이터 조회로 대체하지 않는다.
+- 데이터 단위(사용자 확인, 2026-11-06): DF_BIN_JSON은 die level data이고, DF_WF_ALL_PRB_V2는 wafer level data다. wafer 수율·파라미터 조회에는 DF_WF_ALL_PRB_V2만 사용하며, DF_DIE_TO_WF_YLD는 더 이상 사용하지 않으므로 조회하지 않는다.
+- 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 DF_BIN_JSON.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. DF_BIN_JSON의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
+- 일별 wafer 수율 조회에는 DF_WF_ALL_PRB_V2의 wafer 단위 데이터를 사용한다. die 위치·심볼·map 분석에는 DF_BIN_JSON을 사용한다. DF_BIN_JSON 행 수를 wafer 수로 세거나 wafer 수율 조회를 die 데이터 조회로 대체하지 않는다.
 - 데이터 단위만으로 테이블의 한 행이 고유 wafer 하나 또는 고유 die 하나라고 단정하지 않는다. 상세 컬럼, 식별 키, 집계·재검사 규칙은 실제 schema와 확인된 업무 정의를 따른다.
 - 검사 단계가 명시되지 않은 “수율”은 PT1H를 뜻한다. 다른 test가 명시되면 해당 test를 따른다.
 - FABOUT 이후 PT1H / PT1C / PT2H 등 여러 test를 거친다. 나열만으로 고정된 검사 순서나 모든 자재에 대한 필수 검사 여부를 확정하지 않는다.
@@ -34,7 +34,7 @@
 - 검사 단계가 명시되지 않은 “수율”은 PT1H를 뜻한다.
 - 웨이퍼 PT1H 수율은 DF_WF_ALL_PRB_V2의 PARAM_NM='PT1H',
   PROCESS='PT1H TEST' 값이며, 0–1 비율이다.
-- 오늘 테스트된 자재의 PT1H 수율 조회는 DF_WF_ALL_PRB_V2에서 PARAM_NM='PT1H', PROCESS='PT1H TEST'와 테스트 측정 시각 MEASURETIME_START의 요청 날짜 범위를 함께 확인한다. 두 테이블의 대응 테스트 시각 값은 같지만, wafer 수율 질문은 wafer level 테이블을 직접 조회하는 것이 적합하다. MAP에서 고른 lot만으로 날짜 조건 없이 수율을 조회하면 요청한 테스트 범위를 보존했다고 보장할 수 없다.
+- 오늘 테스트된 자재의 PT1H 수율 조회는 DF_WF_ALL_PRB_V2에서 PARAM_NM='PT1H', PROCESS='PT1H TEST'와 테스트 측정 시각 MEASURETIME_START의 요청 날짜 범위를 함께 확인한다. 두 테이블의 대응 테스트 시각 값은 같지만, wafer 수율 질문은 wafer level 테이블을 직접 조회하는 것이 적합하다. DF_BIN_JSON에서 고른 lot만으로 날짜 조건 없이 수율을 조회하면 요청한 테스트 범위를 보존했다고 보장할 수 없다.
 - 일별 조회는 DF_WF_ALL_PRB_V2에서 PROCESS와 `MEASURETIME_START >= :start_dt AND MEASURETIME_START < :end_dt`를 함께 필터링하고 PARAM_NM별로 집계한다. PT1H만 묻는 경우에는 PARAM_NM='PT1H'를 선택한다. MEASURETIME_START가 실제 FABOUT 시각이라는 뜻은 아니다. 업무 시간대와 현재까지/하루 전체의 마감 기준은 별도로 확인한다.
 - PT1C도 같은 테이블에서 PARAM_NM='PT1C',
   PROCESS='PT1C TEST'를 사용하며, 0–1 비율이다.
@@ -49,7 +49,7 @@
   분모는 바꾸지 않는다. binmap은 cummap과 다른 지표다.
 - 재측정은 measurement_id로 구분하며 어떤 측정을 포함했는지 정책과
   `(lot_id, wf_id, measurement_id)` 구성으로 남긴다.
-- MAP.END_TM은 대응 테스트의 DF_WF_ALL_PRB_V2.MEASURETIME_START와 같은 값이라는 사용자 정의를 따른다. 이 동일성이 실제 FABOUT 날짜와 테스트 날짜까지 같다는 뜻은 아니다. 시간대와 대응 키·재검사 규칙은 별도 확인한다.
+- DF_BIN_JSON.END_TM은 대응 테스트의 DF_WF_ALL_PRB_V2.MEASURETIME_START와 같은 값이라는 사용자 정의를 따른다. 이 동일성이 실제 FABOUT 날짜와 테스트 날짜까지 같다는 뜻은 아니다. 시간대와 대응 키·재검사 규칙은 별도 확인한다.
 - lot은 LOT_ID를 뜻하며, LOT_CD는 제품 코드다. lot 수는 distinct LOT_ID로 세고(스플릿 lot도 별도 lot), wafer 수는 distinct GORUPKEY로 센다.
 - DF_WF_ALL_PRB_V2에서 한 웨이퍼(GORUPKEY)·PROCESS의 bin PARAM_NM(X(Y) 형태)과 pass PARAM_NM(PT1H/PT1C, '??' 비율)의 합은 1이다. CFTA는 bin(B)이지만 이 합에 포함하지 않는다. item PARAM(VTH, FMAX 등)은 테스트 측정값이며 bin이 아니므로 합이 1일 필요가 없다.
 
@@ -86,7 +86,7 @@
 ### LOT 이벤트 이력
 
 - LOT 이벤트 이력의 키는 LOT_ID다. `query_lot_history`는 FDC 알람 등 지정한 이벤트 종류의 상세 행과 LOT별 건수를 반환한다. 전체 LOT 이력은 FDC, Q-TIME, 트러블, 예정 조치, 샘플 분할 다섯 종류다.
-- FDC 알람 기간은 DF_FDC_ALARM.TRANSFER_TM에 적용한다. 이벤트 LOT와 MAP의 연결 키는 두 테이블의 LOT_ID다. 후속 맵의 lot_result_id는 해당 조회의 전체 LOT 집합을 가리킨다. 맵 측정 시점도 제한해 달라는 별도 요청이 있을 때만 맵에 기간을 적용한다. lot_map_coverage는 요청한 검사·LOT의 전체 매칭 결과이며, 0건이면 그 검사에 표시할 맵이 없다는 뜻이다. 다른 검사나 연관 LOT는 별도의 조회 범위다.
+- FDC 알람 기간은 DF_FDC_ALARM.TRANSFER_TM에 적용한다. 이벤트 LOT와 DF_BIN_JSON의 연결 키는 두 테이블의 LOT_ID다. 후속 맵의 lot_result_id는 해당 조회의 전체 LOT 집합을 가리킨다. 맵 측정 시점도 제한해 달라는 별도 요청이 있을 때만 맵에 기간을 적용한다. lot_map_coverage는 요청한 검사·LOT의 전체 매칭 결과이며, 0건이면 그 검사에 표시할 맵이 없다는 뜻이다. 다른 검사나 연관 LOT는 별도의 조회 범위다.
 
 ### DF_WF_LEGEND (wafer별 공정 이력·레전드, 사용자 확인, 2026-11-15)
 

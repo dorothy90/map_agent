@@ -50,7 +50,7 @@ COMMENT_DDLS = (
     "'Lot ID 또는 T 접두 별칭; 기존 30자보다 여유 있는 50자'",
     "COMMENT ON COLUMN DF_BMW_PNG.WF_ID IS "
     "'웨이퍼 번호 문자열; 현재 데이터는 패딩 없는 정수 문자열(1~25); "
-    "MAP.WF_ID(NUMBER)와 조인 시 TO_CHAR(MAP.WF_ID) 또는 TO_NUMBER(WF_ID) 필요; "
+    "DF_BIN_JSON.WF_ID(NUMBER)와 조인 시 TO_CHAR(DF_BIN_JSON.WF_ID) 또는 TO_NUMBER(WF_ID) 필요; "
     "문자형 WFID와는 직접 비교 가능'",
     "COMMENT ON COLUMN DF_BMW_PNG.IMG_TYP IS "
     "'이미지 유형: BMWC, BMWG 또는 GMW'",
@@ -194,7 +194,7 @@ def verify_table(conn) -> bool:
 def fetch_map_pairs(cursor) -> list[tuple[str, str]]:
     cursor.execute(
         "SELECT DISTINCT LOT_ID, TO_CHAR(WF_ID) AS WF_ID "
-        "FROM MAP ORDER BY LOT_ID, WF_ID"
+        "FROM DF_BIN_JSON ORDER BY LOT_ID, WF_ID"
     )
     return [(str(lot_id), str(wf_id)) for lot_id, wf_id in cursor]
 
@@ -248,14 +248,14 @@ def print_seed_summary(
     query_seconds: float, insert_seconds: float, total_seconds: float,
     dry_run: bool,
 ) -> None:
-    print(f"[집계] MAP 소스 쌍: {map_pair_count}")
+    print(f"[집계] DF_BIN_JSON 소스 쌍: {map_pair_count}")
     print(f"[집계] 대상 행: {target_count}")
     print(f"[집계] 기존 키 skip: {skipped_count}")
     if dry_run:
         print(f"[집계] 삽입 수: 0 (DRY RUN, 실행 시 예정: {pending_count})")
     else:
         print(f"[집계] 삽입 수: {inserted_count}")
-    print("[WF_ID] 문자열(TO_CHAR(MAP.WF_ID), 패딩 없음)")
+    print("[WF_ID] 문자열(TO_CHAR(DF_BIN_JSON.WF_ID), 패딩 없음)")
 
     print("[테스트 더미 PNG]")
     for img_type in IMG_TYPES:
@@ -346,7 +346,7 @@ def parse_args() -> argparse.Namespace:
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument(
         "--dry-run", action="store_true",
-        help="MAP과 기존 키를 읽어 적재 대상을 계산하되 DB는 쓰지 않음",
+        help="DF_BIN_JSON과 기존 키를 읽어 적재 대상을 계산하되 DB는 쓰지 않음",
     )
     actions.add_argument(
         "--verify", action="store_true",
@@ -354,7 +354,7 @@ def parse_args() -> argparse.Namespace:
     )
     actions.add_argument(
         "--insert", action="store_true",
-        help="MAP의 Lot/wafer 쌍으로 테스트용 더미 PNG 행을 적재",
+        help="DF_BIN_JSON의 Lot/wafer 쌍으로 테스트용 더미 PNG 행을 적재",
     )
     return parser.parse_args()
 

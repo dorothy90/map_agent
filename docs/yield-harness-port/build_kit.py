@@ -79,7 +79,7 @@ TOOLS = {
     "map_matrix_plot": "맵 행렬의 셀 표시", "map_page_result": "맵 결과 페이지와 이어 읽기",
     "lot_history":"LOT 이력 읽기 전용 네이티브 도구",
     "load_wafer_maps":"load_wafer_maps 개별 맵·누적 맵 조회",
-    "map_aggregate":"원본 MAP에서 그룹별 좌표 집계", "map_aggregate_plot":"누적 맵 Plotly 시각화",
+    "map_aggregate":"원본 DF_BIN_JSON에서 그룹별 좌표 집계", "map_aggregate_plot":"누적 맵 Plotly 시각화",
     "map_bin_plot":"기억한 그룹별 개별 측정의 좌표·BIN 표시", "report_analysis":"수율일보 요청 계약",
     "report_scatter":"웨이퍼 단위 열화·개선 산점도", "report_bin_maps":"주차별 BIN 누적·델타맵",
     "report_policy":"수율표 범위·근거·재시도 정책", "yield_report_data":"수율표 DB 조회와 집계",

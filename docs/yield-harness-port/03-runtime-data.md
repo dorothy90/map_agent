@@ -151,7 +151,7 @@ harness.store.HarnessStore는 harness_runs, harness_invocations, harness_results
 |제품 목록·기간표·웨이퍼 수율|DF_WF_ALL_PRB_V2|LOT_CD 제품 / LOT_ID lot / WFID 번호 / **GORUPKEY** 실제 철자. PROCESS·PARAM_NM·VALUE 및 측정 시각, 제품+LOT+WFID+검사별 최신 재측정 선택. YEAR, MONTH, DAY, WEEK_HYNIX와 사내 달력 대조|
 |기간표 파라미터|DF_ALL_PARA_PRB|제품·검사별 YIELD_TABLE='o', PARAM_SEQNO, PARAM_KIND_CD. 메타 PROC_GBN_CD와 측정 PROCESS의 ' TEST' 포함 표기 연결|
 |열화·개선 산점도|DF_PARAM_META|SOURCE_ID='wafer_parameter', 제품·검사·파라미터별 UNIT, BETTER_WHEN의 higher/lower. 직전 주와 최근 주에 모두 측정된 적격 항목 수|
-|웨이퍼 맵 및 BIN 맵|MAP, DF_SYMBOL_BIN|MAP.WF_ID, OPER_DET_DESC, START_TM, END_TM 및 MAP_VAL_JSON. 원본 예제 다이 문자열의 첫 필드=row(y), 둘째=col(x), 다음 좌·우 심볼. 양쪽 '?'가 모두 통과 심볼. 제품·검사별 REGEX_PATTERN. 사내 포맷이 다르면 어댑터에서 변환하고 실제 원본 좌표와 대조|
+|웨이퍼 맵 및 BIN 맵|DF_BIN_JSON, DF_SYMBOL_BIN|DF_BIN_JSON.WF_ID, OPER_DET_DESC, START_TM, END_TM 및 MAP_VAL_JSON. 원본 예제 다이 문자열의 첫 필드=row(y), 둘째=col(x), 다음 좌·우 심볼. 양쪽 '?'가 모두 통과 심볼. 제품·검사별 REGEX_PATTERN. 사내 포맷이 다르면 어댑터에서 변환하고 실제 원본 좌표와 대조|
 |공정별 RCP·장비 비교|DF_WF_LEGEND|제품·LOT·웨이퍼+OPER_ID/OPER_DET_DESC와 RECIPE_ID, EQP_ID, EQP_CH, STEPPER_RECIPE_ID. 공정 이력과 맵 측정 검사는 별도 조건|
 |LOT 이력|DF_FDC_ALARM, DF_QTIME_OVER, DF_TROUBLE_LOT, DF_FUTURE_ACTION, DF_SAMPLE_SPLIT|이력 종류별 LOT 키와 시간 열. 샘플 분할 소스에는 기간용 시각 열이 없다. FDC 한 종류만 요청할 때 FDC 테이블에만 접근한다.|
 |GMS|DF_GMS_YIELD_MONTHLY, DF_GMS_YIELD_WEEKLY, DF_GMS_YIELD_DAILY|LOTCODE, PERIOD_DATE, FAB_YIELD, PRB_YIELD, CUM0_YIELD. 각 기간 키·범위·단위 확인|

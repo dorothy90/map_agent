@@ -1,4 +1,4 @@
-"""Render individual MAP measurements with their original coordinates and bin symbols."""
+"""Render individual DF_BIN_JSON measurements with their original coordinates and bin symbols."""
 from collections import defaultdict
 from html import escape
 from itertools import groupby
@@ -68,7 +68,7 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
                                 wf_id=d['wf_id'], measurement_id=identity))
         titles.extend([''] * (-len(titles) % columns))
         manifest.append(dict(**evidence, map_type='binmap', grouping_mode='selection_set',
-            member_count=len(selected), measurement_policy='All distinct MAP measurements, including retests',
+            member_count=len(selected), measurement_policy='All distinct DF_BIN_JSON measurements, including retests',
             numerator_mode='defined_fail_bins', numerator_bins_json='[]', source_result_ids_json=json.dumps([source_id])))
     rows = len(titles) // columns
     figure = make_subplots(rows=rows, cols=columns, subplot_titles=titles, vertical_spacing=0.3 / rows)

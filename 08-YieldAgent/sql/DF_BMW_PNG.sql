@@ -1,6 +1,6 @@
 -- ALIAS_LOT_ID는 기존 DF_TROUBLE_LOT의 VARCHAR2(30)보다 여유 있게 50자로
 -- 잡았다. 확인된 실제 최대 길이 9자를 충분히 수용하면서 불필요한 100자는 피한다.
--- WF_ID는 문자열(VARCHAR2); MAP.WF_ID(NUMBER)와 조인 시 TO_CHAR(MAP.WF_ID) 또는
+-- WF_ID는 문자열(VARCHAR2); DF_BIN_JSON.WF_ID(NUMBER)와 조인 시 TO_CHAR(DF_BIN_JSON.WF_ID) 또는
 -- TO_NUMBER(WF_ID) 필요; DF_LEGEND_LONG.WFID 등 문자형 WFID와는 직접 비교 가능.
 -- 현재 데이터 형식은 패딩 없는 정수 문자열(1~25)이다.
 CREATE TABLE DF_BMW_PNG (
@@ -27,7 +27,7 @@ COMMENT ON TABLE DF_BMW_PNG IS
 COMMENT ON COLUMN DF_BMW_PNG.ALIAS_LOT_ID IS
     'Lot ID 또는 T 접두 별칭; 기존 30자보다 여유 있는 50자';
 COMMENT ON COLUMN DF_BMW_PNG.WF_ID IS
-    '웨이퍼 번호 문자열; 현재 데이터는 패딩 없는 정수 문자열(1~25); MAP.WF_ID(NUMBER)와 조인 시 TO_CHAR(MAP.WF_ID) 또는 TO_NUMBER(WF_ID) 필요; 문자형 WFID와는 직접 비교 가능';
+    '웨이퍼 번호 문자열; 현재 데이터는 패딩 없는 정수 문자열(1~25); DF_BIN_JSON.WF_ID(NUMBER)와 조인 시 TO_CHAR(DF_BIN_JSON.WF_ID) 또는 TO_NUMBER(WF_ID) 필요; 문자형 WFID와는 직접 비교 가능';
 COMMENT ON COLUMN DF_BMW_PNG.IMG_TYP IS
     '이미지 유형: BMWC, BMWG 또는 GMW';
 COMMENT ON COLUMN DF_BMW_PNG.DT IS

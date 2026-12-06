@@ -1,4 +1,4 @@
-"""Per-test, weekly BIN occurrence and change from a single scoped MAP cursor."""
+"""Per-test, weekly BIN occurrence and change from a single scoped DF_BIN_JSON cursor."""
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -119,7 +119,7 @@ def report_bin_maps(lot_cd, tests, start, current_start, end, top_n=10):
         patterns = _load_symbol_patterns(cursor, [dict(lot_cd=lot_cd, oper=test) for test in tests])
         cursor.execute(f"""SELECT LOT_CD, LOT_ID, WF_ID, OPER_DET_DESC AS oper, START_TM, END_TM,
             CASE WHEN END_TM < :current_tm THEN 0 ELSE 1 END AS week_index, MAP_VAL_JSON
-            FROM MAP WHERE LOT_CD = :lot_cd AND OPER_DET_DESC IN ({slots})
+            FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND OPER_DET_DESC IN ({slots})
             AND END_TM >= :start_tm AND END_TM < :end_tm""", binds)
         columns = [col[0].lower() for col in cursor.description]
         by_test = _count_weeks((dict(zip(columns, values)) for values in cursor), tests, patterns)

@@ -22,7 +22,7 @@ def web_turn_instructions(request_context, *, code_enabled=True, kanban_enabled=
     ) if code_enabled else ""
     board_notes = (
         "직원의 불량 아이템은 채팅 간에 유지되는 개인 칸반 카드다. 카드에 등록하거나 추가하는 "
-        "웨이퍼의 식별 키는 MAP.LOT_ID와 MAP.WF_ID 쌍이다. 사용자가 지정하거나 맵에서 선택한 "
+        "웨이퍼의 식별 키는 DF_BIN_JSON.LOT_ID와 DF_BIN_JSON.WF_ID 쌍이다. 사용자가 지정하거나 맵에서 선택한 "
         "쌍을 wafer_groups에 그대로 전달한다. PRB의 ALIAS_LOT_ID와 스플릿 이력은 별개다. 제품과 맵 검사명이 확인된 "
         "경우 함께 등록한다. 이미 등록한 아이템은 보드에서 찾아 같은 카드에 추가한다. "
         "저장된 아이템 전체의 맵 조회에는 카드 ID를 load_wafer_maps의 wafer_item_id로 전달한다."

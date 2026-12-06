@@ -183,7 +183,7 @@ def test_measurement_preview_bounds_observed_measurements_and_preserves_all_dies
     result = normalize_map_rows(measurements, max_dies=50, max_measurements=20)
     evidence = map_measurements({None: result.die_rows})
     assert result.measurement_count == 13 and len(result.die_rows) == 24
-    assert evidence["grain"] == "MAP measurement with observed dies"
+    assert evidence["grain"] == "DF_BIN_JSON measurement with observed dies"
     assert evidence["measurement_count"] == 12 and len(evidence["preview_rows"]) == 10
     assert evidence["truncated"] and all(row["map_pass_fraction"] == .5 for row in evidence["preview_rows"])
 
@@ -271,10 +271,10 @@ def test_memory_selection_filters_the_lot_and_wafer_as_a_pair():
     args = tool.LoadWaferMapsInput(wafer_groups=groups, oper="op")
     where, binds = tool._filters(args)
     with sqlite3.connect(":memory:") as db:
-        db.execute("CREATE TABLE map(lot_id, wf_id, oper_det_desc)")
-        db.executemany("INSERT INTO map VALUES (?, ?, ?)",
+        db.execute("CREATE TABLE DF_BIN_JSON(lot_id, wf_id, oper_det_desc)")
+        db.executemany("INSERT INTO DF_BIN_JSON VALUES (?, ?, ?)",
                        [(lot, wf, oper) for lot in "AB" for wf in (1, 2, 3) for oper in ("op", "other")])
-        assert db.execute("SELECT lot_id,wf_id FROM map WHERE " + where, binds).fetchall() == [
+        assert db.execute("SELECT lot_id,wf_id FROM DF_BIN_JSON WHERE " + where, binds).fetchall() == [
             ("A", 1), ("A", 3), ("B", 2)]
 
 
@@ -333,10 +333,10 @@ def test_default_raw_lookup_keeps_reading_the_same_selection_past_first_page(mon
 
     db_path = tmp_path / "maps.db"
     with sqlite3.connect(db_path) as db:
-        db.execute("CREATE TABLE MAP (lot_id, wf_id, lot_cd, oper_det_desc, start_tm, end_tm, map_val_json)")
+        db.execute("CREATE TABLE DF_BIN_JSON (lot_id, wf_id, lot_cd, oper_det_desc, start_tm, end_tm, map_val_json)")
         db.execute("CREATE TABLE DF_SYMBOL_BIN (lot_cd, process, param_nm, regex_pattern)")
         values = [("A", i, "prod", "op", "s", "e", '{"MAP":["1,2,?,?"]}') for i in range(1, 204)]
-        db.executemany("INSERT INTO MAP VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        db.executemany("INSERT INTO DF_BIN_JSON VALUES (?, ?, ?, ?, ?, ?, ?)", [
             *values, values[199], (*values[199][:4], "z-retest", *values[199][5:]),
             ("other", 1, "prod", "op", "s", "e", '{"MAP":["1,2,A,B"]}'),
             ("A", 9, "prod", "other", "s", "e", '{"MAP":["1,2,A,B"]}'),

@@ -82,7 +82,7 @@ Ubuntu 백엔드에서 `HARNESS_SHARED_YIELD_DIR`에 공용 수율 자료 디렉
 
 ### 채팅 간에 이어지는 개인 불량 아이템
 
-웹 채팅의 `kanban_create`, `kanban_list`, `kanban_show`, `kanban_comment`는 직원 프로필과 하네스 DB별로 분리한 원본 Hermes 칸반 SQLite 저장소를 사용한다. `H/web_kanban.py`가 LOT·웨이퍼 쌍을 구조화해 카드 기록에 보관한다. 등록·추가 시 Oracle MAP에서 해당 LOT_ID와 WF_ID 쌍과 지정된 제품·검사 범위를 확인한다. 한 쌍이라도 일치하지 않으면 이번 요청 전체를 저장하지 않는다. 동일 아이템에 같은 쌍을 다시 추가해도 장수가 늘지 않는다. 카드는 담당 에이전트 없이 보관되며 조사 작업을 예약하지 않는다.
+웹 채팅의 `kanban_create`, `kanban_list`, `kanban_show`, `kanban_comment`는 직원 프로필과 하네스 DB별로 분리한 원본 Hermes 칸반 SQLite 저장소를 사용한다. `H/web_kanban.py`가 LOT·웨이퍼 쌍을 구조화해 카드 기록에 보관한다. 등록·추가 시 Oracle DF_BIN_JSON에서 해당 LOT_ID와 WF_ID 쌍과 지정된 제품·검사 범위를 확인한다. 한 쌍이라도 일치하지 않으면 이번 요청 전체를 저장하지 않는다. 동일 아이템에 같은 쌍을 다시 추가해도 장수가 늘지 않는다. 카드는 담당 에이전트 없이 보관되며 조사 작업을 예약하지 않는다.
 
 카드의 전체 맵은 `H/tools/load_wafer_maps.py`에 카드 ID(`wafer_item_id`)를 전달해 조회한다. 저장 시 확인된 제품과 검사 범위를 재사용하며, 별도 요청이 있으면 해당 조회 조건을 따른다. `H/tools/map_bin_plot.py`가 LOT·웨이퍼별 맵을 그린다. `신규`는 해당 아이템에 마지막으로 추가된 웨이퍼를 뜻한다. 직원 채팅의 카드 표시와 다시 열기에는 채팅 워커·IPC·게이트웨이 이력 처리 및 웹 실행 기록 컴포넌트가 함께 필요하다.
 

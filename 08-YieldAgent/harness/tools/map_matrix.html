@@ -66,7 +66,7 @@ const key = (a, b) => JSON.stringify([a, b]);
 const index = new Map(data.groups.map(group => [key(group.row_value, group.column_value), group]));
 const buckets = {day:'일', iso_week:'ISO 주', month:'월'};
 const caption = axis => axis.field + (axis.bucket ? ' (' + buckets[axis.bucket] + ')' : '');
-const source = axis => [axis.source === 'map' ? 'MAP' : 'DF_WF_LEGEND', axis.operation_name || axis.operation].filter(Boolean).join(' · ');
+const source = axis => [axis.source === 'map' ? 'DF_BIN_JSON' : 'DF_WF_LEGEND', axis.operation_name || axis.operation].filter(Boolean).join(' · ');
 const axes = [data.matrix.rows, data.matrix.columns];
 const axisValues = data.axis_values;
 const cov = data.coverage;
