@@ -269,3 +269,18 @@ image.png
 !/08-YieldAgent/harness/engine/plugins/kanban/dashboard/dist/index.js
 !/08-YieldAgent/harness/engine/plugins/kanban/dashboard/dist/style.css
 !/08-YieldAgent/harness/engine/plugins/platforms/photon/sidecar/.gitignore
+
+# local agent runs, captures and generated outputs (not for commit)
+.codex/
+.superpowers/
+.yfd20_ui*/
+codex-logs/
+experiments/
+outputs/
+data/
+_t*_captures/
+08-YieldAgent/_t*_captures/
+08-YieldAgent/_t*_codex/
+08-YieldAgent/_preflight_*/
+harness-browser-links.json
+harness-original-report.*
