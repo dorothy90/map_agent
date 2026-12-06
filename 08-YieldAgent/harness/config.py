@@ -197,6 +197,7 @@ class WindowsIsolationSettings(BaseModel):
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     engine: Literal["hermes"] = "hermes"
+    chat_mode: Literal["old", "original"] = "old"
     model: str = "z-ai/glm-5.3-flash"
     base_url: str = "https://openrouter.ai/api/v1"
     api_key: SecretStr = SecretStr("")
@@ -317,6 +318,7 @@ class Settings(BaseModel):
             raise ValueError("HARNESS_ISOLATION_BACKEND must be local, seatbelt, windows or ssh")
         return cls(
             engine=engine,
+            chat_mode=os.getenv("HARNESS_CHAT_MODE", "old"),
             model=os.getenv("HARNESS_MODEL", cls.model_fields["model"].default),
             base_url=base_url,
             api_key=key,

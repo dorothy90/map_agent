@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from contextlib import nullcontext
+from contextlib import AsyncExitStack, nullcontext
 import json
 import os
 from pathlib import Path
@@ -45,7 +45,14 @@ def controller(request):
 
 def principal(request):
     # A verified auth middleware may set this. No identity is taken from the body.
-    return getattr(request.state, "principal_id", None) or controller(request).settings.principal
+    user = getattr(request.state, "principal_id", None)
+    if user:
+        return user
+    settings = controller(request).settings
+    if getattr(settings, "chat_mode", "old") == "original":
+        # Original mode has no shared fallback identity; the company cookie is required.
+        raise HTTPException(401, "Authenticated employee required")
+    return settings.principal
 
 
 def public_run(run):
@@ -91,8 +98,76 @@ async def owned_run(request, run_id):
         raise HTTPException(404, "Run not found") from None
 
 
+def original_gateway(request):
+    gateway = getattr(getattr(request.app.state, "gateway", None), "original_gateway", None)
+    if gateway is None:
+        raise HTTPException(503, "Original gateway unavailable")
+    return gateway
+
+
+async def read_original(request, *, run_id=None, session_id=None, limit=50, cursor=None):
+    from .gateway.auth import Principal
+    from .gateway.original_proxy import connect_original
+    from .native_hermes import original_profile_path
+    from .original_context import OriginalContextError, OriginalRunBindings
+    from .original_gateway_worker import OriginalGatewayError
+
+    user = principal(request)
+    store = controller(request).store
+    scope = {"principal_id": user, "profile": str(original_profile_path().resolve())}
+    runs = OriginalRunBindings(store)
+    async with AsyncExitStack() as stack:
+        class Receipts:
+            proxy = None
+
+            async def rpc(self, method, **params):
+                from hermes_cli.gateway_client import GatewayClientError
+                if self.proxy is None:
+                    self.proxy = await stack.enter_async_context(
+                        connect_original(Principal(user), store, original_gateway(request)))
+                try:
+                    return await self.proxy.native.rpc(method, **params)
+                except GatewayClientError:
+                    raise HTTPException(503, "Original gateway unavailable") from None
+
+        try:
+            if run_id is not None:
+                return await runs.get(scope, run_id, Receipts())
+            return await runs.list(scope, session_id, Receipts(), limit=limit, cursor=cursor)
+        except OriginalContextError as exc:
+            reason = str(exc)
+            code = 422 if reason == "invalid_cursor" else 404 if reason in {"run_not_found", "session_not_found"} else 409
+            raise HTTPException(code, reason) from None
+        except (OriginalGatewayError, OSError):
+            raise HTTPException(503, "Original gateway unavailable") from None
+
+
+async def write_original(request, action, **params):
+    from .gateway.original_proxy import ProxyRefusal
+    from .original_context import OriginalContextError
+    from .original_gateway_worker import OriginalGatewayError
+    from .original_run_controls import connect_run_controls
+
+    user = principal(request)
+    try:
+        async with connect_run_controls(controller(request).store, user, original_gateway(request)) as control:
+            return await getattr(control, action)(**params)
+    except (OriginalContextError, ProxyRefusal) as exc:
+        reason = str(exc)
+        raise HTTPException(404 if reason in {"run_not_found", "session_not_found"} else 409, reason) from None
+    except (OriginalGatewayError, OSError):
+        raise HTTPException(503, "Original gateway unavailable") from None
+
+
 @router.post("/runs")
 async def start_run(body: StartRequest, request: Request):
+    binding = await controller(request).store.db.gateway_original_bindings.find_one(
+        {"_id": body.session_id, "mode": "original"}, {"principal_id": 1})
+    if binding is not None:
+        if binding.get("principal_id") != principal(request):
+            raise HTTPException(404, "Session not found")
+        return await write_original(request, "start", session_id=body.session_id,
+                                    request_id=body.request_id, text=body.query)
     try:
         run = await controller(request).start(principal(request), body.session_id, body.request_id, body.query)
         return public_run(run)
@@ -102,6 +177,9 @@ async def start_run(body: StartRequest, request: Request):
 
 @router.get("/runs/{run_id}")
 async def get_run(run_id: str, request: Request):
+    if await controller(request).store.db.gateway_original_runs.find_one(
+            {"run_id": run_id, "principal_id": principal(request)}, {"_id": 1}):
+        return await read_original(request, run_id=run_id)
     return public_run(await owned_run(request, run_id))
 
 
@@ -236,6 +314,9 @@ def test_mcp_server(name: str, request: Request, body: dict | None = None):
 @router.get("/harness/sessions/{session_id}")
 async def session_runs(session_id: str, request: Request, limit: int = Query(50, ge=1, le=100), cursor: str | None = None):
     service = controller(request)
+    if await service.store.db.gateway_original_bindings.find_one(
+            {"_id": session_id, "principal_id": principal(request), "mode": "original"}, {"_id": 1}):
+        return await read_original(request, session_id=session_id, limit=limit, cursor=cursor)
     query = {"principal_id": principal(request), "session_id": session_id}
     if cursor:
         try:
@@ -254,12 +335,18 @@ async def session_runs(session_id: str, request: Request, limit: int = Query(50,
 
 @router.post("/runs/{run_id}/cancel")
 async def cancel_run(run_id: str, request: Request):
+    if await controller(request).store.db.gateway_original_runs.find_one(
+            {"run_id": run_id, "principal_id": principal(request)}, {"_id": 1}):
+        return await write_original(request, "cancel", run_id=run_id)
     await owned_run(request, run_id)
     return public_run(await controller(request).cancel(principal(request), run_id))
 
 
 @router.post("/runs/{run_id}/input")
 async def input_run(run_id: str, body: InputRequest, request: Request):
+    if await controller(request).store.db.gateway_original_runs.find_one(
+            {"run_id": run_id, "principal_id": principal(request)}, {"_id": 1}):
+        raise HTTPException(409, "native_input_requires_ws")
     await owned_run(request, run_id)
     try:
         return public_run(await controller(request).submit_input(principal(request), run_id, body.model_dump()))

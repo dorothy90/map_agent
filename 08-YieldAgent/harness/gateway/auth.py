@@ -47,6 +47,28 @@ class DenyPrincipalResolver:
         raise AuthenticationFailure(401)
 
 
+LASTUSER_COOKIE = 'lastuser'
+
+
+class LastUserCookieResolver:
+    """Company front convention: the ``lastuser`` cookie carries the employee number (사번).
+
+    Accepted risk (internal tool, owner decision): the cookie is not signed, so a
+    browser user who edits it can act as another employee. No header is read, so
+    X-Forwarded-User / X-User and similar client-settable identity headers never
+    become the principal."""
+
+    async def resolve(self, connection: Request | WebSocket) -> Principal:
+        user = lastuser_id(connection)
+        if user is None:
+            raise AuthenticationFailure(401)
+        return Principal(user)
+
+
+def lastuser_id(connection: Request | WebSocket) -> str | None:
+    return (connection.cookies.get(LASTUSER_COOKIE) or '').strip() or None
+
+
 def require_owner(principal: Principal, owner_id: str) -> None:
     """Compare against an owner from trusted storage, never a client owner field."""
     if principal.user_id != owner_id:

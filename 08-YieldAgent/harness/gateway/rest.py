@@ -170,11 +170,34 @@ async def dispatch(services, request, principal, row):
     return await messages(rpc, request.path_params['session_id'], request.query_params, profile)
 
 
+async def original_http(services, request, principal, row):
+    # Original sessions live in the original gateway, never in the old SessionRPC store.
+    from harness.original_context import OriginalContextError
+    from harness.original_gateway_worker import OriginalGatewayError
+    from hermes_cli.gateway_client import GatewayRPCError
+    from .original_proxy import ProxyRefusal, original_rest
+
+    try:
+        return JSONResponse(await original_rest(
+            services.original_gateway, services.store, principal, row['path'], request.path_params,
+            request.query_params, services.profile_id_for(principal)))
+    except (ProxyRefusal, OriginalContextError, GatewayRPCError) as exc:
+        if str(exc) in ('session_not_found', 'not_found'):
+            return JSONResponse({'detail': 'Session not found'}, status_code=404)
+        return JSONResponse({'detail': str(exc)}, status_code=409)
+    except (OriginalGatewayError, OSError):
+        return JSONResponse({'detail': 'Original gateway unavailable'}, status_code=503)
+
+
 async def serve_http(services, request, principal, row):
     try:
         if row["path"] in {"/api/fs/download", "/api/files/ticket"}:
             from .generated_files import serve
             return await serve(services, request, principal)
+        if getattr(services, 'chat_mode', 'old') == 'original' and row['method'] == 'GET':
+            from .original_proxy import ORIGINAL_REST
+            if row['path'] in ORIGINAL_REST:
+                return await original_http(services, request, principal, row)
         return JSONResponse(await dispatch(services, request, principal, row))
     except NotConnected:
         return JSONResponse({'error': {'code': 'handler_not_connected',

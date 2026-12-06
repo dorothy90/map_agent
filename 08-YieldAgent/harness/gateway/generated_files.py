@@ -38,6 +38,14 @@ class DownloadTickets:
             self.entries[ticket] = (*entry[:2], entry[2] - 1)
 
 
+async def _owns_native_session(store, user, sid):
+    from ..native_hermes import original_profile_path
+    from ..original_context import OriginalRunBindings
+
+    scope = {"principal_id": user, "profile": str(original_profile_path().resolve())}
+    return await OriginalRunBindings(store).owns(scope, sid)
+
+
 async def serve(services, request, principal):
     issue = request.method == "POST"
     if issue:
@@ -68,7 +76,7 @@ async def serve(services, request, principal):
 
     store = services.store
     sessions = MongoSessionStore(store, principal.user_id)
-    if not await sessions.get_session(sid):
+    if not await sessions.get_session(sid) and not await _owns_native_session(store, principal.user_id, sid):
         raise HTTPException(404, "Output unavailable")
     parts = path.split("/")
     if len(parts) != 5:

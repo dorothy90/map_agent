@@ -1,8 +1,9 @@
 """Browser gateway for local harness development with LAN access.
 
-Login is handled upstream by the company platform. This local gateway does no
-login of its own: every request runs as the fixed HARNESS_PRINCIPAL user,
-which keeps per-user folders and isolation working.
+Login is handled upstream by the company platform. In original chat mode each
+request is the employee named by the front's ``lastuser`` cookie (no cookie is
+401). Old chat mode, and original mode with HARNESS_DEV_FIXED_PRINCIPAL=1 for a
+browser without that cookie, run every request as the fixed HARNESS_PRINCIPAL.
 """
 import logging
 import re
@@ -24,7 +25,7 @@ sys.path.insert(0, str(PROJECT))
 from harness.dev.dotenv_load import load_existing_dotenv
 load_existing_dotenv(PROJECT, override=False)
 
-from harness.gateway.auth import Principal
+from harness.gateway.auth import LastUserCookieResolver, Principal, lastuser_id
 from harness.gateway.routes import build_gateway_router
 from harness.gateway.services import GatewayServices
 from harness.web_cron_dispatch import gateway_schedule_lifespan
@@ -68,6 +69,20 @@ class FixedLocalPrincipal:
         return True
 
 
+# Development only: original mode without the company front's lastuser cookie.
+DEV_FIXED_PRINCIPAL = 'HARNESS_DEV_FIXED_PRINCIPAL'
+
+
+class EmployeePrincipal(FixedLocalPrincipal):
+    """Original mode: the lastuser cookie per request. Otherwise the fixed local user."""
+
+    async def resolve(self, connection):
+        if not connection.app.state.cookie_identity:
+            return await super().resolve(connection)
+        connection.state.file_ticket_required = True
+        return await LastUserCookieResolver().resolve(connection)
+
+
 class BoundServices:
     async def serve_ws(self, websocket, principal, manifest, mode):
         return await websocket.app.state.gateway.serve_ws(websocket, principal, manifest, mode)
@@ -101,16 +116,26 @@ def create_app(*, base_app=None, user=None, services_factory=None):
                         or ctrl.settings.principal != principal_user):
                     raise RuntimeError('Local gateway requires local isolation and the configured principal')
             app.state.harness = ctrl
+            app.state.cookie_identity = (getattr(getattr(ctrl, 'settings', None), 'chat_mode', 'old') == 'original'
+                                         and os.environ.get(DEV_FIXED_PRINCIPAL) != '1')
             app.state.gateway = services_factory(ctrl)
-            yield
+            try:
+                yield
+            finally:
+                close = getattr(app.state.gateway, 'close', None)
+                if close is not None:
+                    await close()
 
     app = FastAPI(title='Yield local gateway', lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['*'], allow_headers=['*'])
-    resolver = FixedLocalPrincipal()
+    resolver = EmployeePrincipal()
 
     @app.middleware('http')
     async def local_principal(request, call_next):
-        request.state.principal_id = request.app.state.principal_user
+        if not getattr(request.app.state, 'cookie_identity', False):
+            request.state.principal_id = request.app.state.principal_user
+        elif (user := lastuser_id(request)) is not None:
+            request.state.principal_id = user
         response = await call_next(request)
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'

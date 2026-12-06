@@ -330,6 +330,12 @@ def profile_path(principal_id):
     return ROOT / '.runtime/hermes/profiles' / principal_hash(principal_id)
 
 
+def original_profile_path():
+    # The one profile the single original gateway serves to every employee. Not a
+    # hex digest, so it never collides with a per-principal old-mode profile.
+    return ROOT / '.runtime/hermes/profiles' / 'original-shared'
+
+
 @contextmanager
 def profile_write_lock(profile):
     # Profile migrations and user edits share this lock.

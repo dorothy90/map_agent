@@ -25,11 +25,20 @@ class GatewayScope:
 
 class GatewayServices:
     def __init__(self, store, controller, *, profile_id_for=default_profile_id,
-                 poll_interval=0.1, max_requests=32):
+                 poll_interval=0.1, max_requests=32, chat_mode=None, original_gateway=None):
         if poll_interval <= 0 or max_requests < 1:
             raise ValueError('Positive polling interval and request limit required')
         if controller is not None and controller.store is not store:
             raise ValueError('Controller and gateway must share one store')
+        if chat_mode is None:
+            chat_mode = getattr(getattr(controller, 'settings', None), 'chat_mode', 'old')
+        if chat_mode not in ('old', 'original'):
+            raise ValueError('HARNESS_CHAT_MODE must be old or original')
+        self.chat_mode = chat_mode
+        self.original_gateway = original_gateway
+        if chat_mode == 'original' and original_gateway is None:
+            from harness.original_gateway_worker import OriginalGateway
+            self.original_gateway = OriginalGateway(getattr(controller, 'settings', None))
         self.store, self.controller = store, controller
         self.profile_id_for = profile_id_for
         self.poll_interval, self.max_requests = poll_interval, max_requests
@@ -51,8 +60,16 @@ class GatewayServices:
         return True
 
     async def serve_ws(self, websocket, principal, manifest, mode):
+        if self.chat_mode == 'original':
+            from .original_proxy import serve_original_ws
+            await serve_original_ws(websocket, principal, self.store, gateway=self.original_gateway)
+            return
         from .connection import GatewayConnection
         await GatewayConnection(websocket, principal, self, manifest, mode).run()
+
+    async def close(self):
+        if self.original_gateway is not None:
+            await self.original_gateway.close()
 
     async def serve_http(self, request, principal, row):
         from .rest import serve_http
