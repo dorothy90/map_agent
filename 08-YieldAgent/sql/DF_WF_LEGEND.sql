@@ -1,0 +1,32 @@
+CREATE TABLE DF_WF_LEGEND (
+    LOT_CD               VARCHAR2(100),
+    PROD_ID              VARCHAR2(100),
+    OPER_ID              VARCHAR2(100),
+    OPER_DET_DESC        VARCHAR2(500),
+    LOT_ID               VARCHAR2(100),
+    ALIAS_LOT_ID         VARCHAR2(100),
+    WF_ID                VARCHAR2(50),
+    EQP_ID               VARCHAR2(50),
+    EQP_CH               VARCHAR2(50),
+    RECIPE_ID            VARCHAR2(200),
+    RETICLE_ID           VARCHAR2(100),
+    CHUCK_ID             VARCHAR2(50),
+    ZONE_ID              VARCHAR2(50),
+    EQP_MODEL_CD         VARCHAR2(100),
+    FLOW_ID              VARCHAR2(100),
+    PORT_NO              VARCHAR2(20),
+    BATCH_ID             VARCHAR2(100),
+    STEPPER_RECIPE_ID    VARCHAR2(200),
+    WF_CNT               NUMBER,
+    RWK_CNT              NUMBER,
+    HOT_TYP              VARCHAR2(20),
+    TRBL_LOT_YN          VARCHAR2(1),
+    DELAY_TIME           NUMBER,
+    END_TM               VARCHAR2(19),
+    DT                   VARCHAR2(20),
+    DBLOADTIME           TIMESTAMP(6),
+    STEPPER_ID           VARCHAR2(50),
+    START_CHUCK_ID       VARCHAR2(50)
+);
+
+-- 롤백: DROP TABLE DF_WF_LEGEND PURGE;
