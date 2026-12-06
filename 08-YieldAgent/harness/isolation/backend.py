@@ -507,6 +507,12 @@ def isolation_backend(config, run_id: str, principal_id: str | None = None, sess
 
 def prepare_isolated_run(config: IsolationSettings | LocalIsolationSettings | SeatbeltIsolationSettings | WindowsIsolationSettings,
                          run_id: str, principal_id: str | None = None, session_id: str | None = None):
+    evidence = _verify_isolated_run(config, run_id, principal_id, session_id)
+    LOGGER.info("isolation verified sandbox=%s workdir=%s", evidence["selected_sandbox"], evidence["workdir"])
+    return evidence
+
+
+def _verify_isolated_run(config, run_id, principal_id, session_id):
     backend = isolation_backend(config, run_id, principal_id, session_id)
     if isinstance(config, WindowsIsolationSettings):
         return backend.verify()

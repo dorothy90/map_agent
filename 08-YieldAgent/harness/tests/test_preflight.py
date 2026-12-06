@@ -2,13 +2,15 @@ import asyncio
 import sys
 from types import SimpleNamespace
 
-from harness.config import Settings
+import pytest
+
+from harness.config import Settings, WindowsIsolationSettings
+from harness.isolation import windows_launcher
 from harness.evals import preflight
 
 
-def test_preflight_uses_configured_isolation(monkeypatch, isolated_settings_env):
-    settings = Settings.from_env()
-    monkeypatch.setattr(preflight.Settings, 'from_env', lambda: settings)
+@pytest.fixture
+def preflight_services(monkeypatch):
     monkeypatch.setattr(preflight, 'load_dotenv', lambda: None)
 
     async def ping(*args):
@@ -47,6 +49,10 @@ def test_preflight_uses_configured_isolation(monkeypatch, isolated_settings_env)
     monkeypatch.setitem(sys.modules, 'fail_history_tools', SimpleNamespace(
         _get_opensearch_client=lambda: search, _OPENSEARCH_INDEX='fixture'))
 
+
+def test_preflight_uses_configured_isolation(monkeypatch, isolated_settings_env, preflight_services):
+    settings = Settings.from_env()
+    monkeypatch.setattr(preflight.Settings, 'from_env', lambda: settings)
     calls = []
 
     class Runtime:
@@ -65,3 +71,28 @@ def test_preflight_uses_configured_isolation(monkeypatch, isolated_settings_env)
     assert calls[0]['principal_id'] == settings.principal
     assert calls[0]['session_id'] == 'preflight'
     assert calls[0]['run_id'].startswith('preflight-')
+
+
+@pytest.mark.parametrize('launch_fails', [False, True])
+def test_preflight_windows_python(monkeypatch, tmp_path, preflight_services, launch_fails):
+    isolation = WindowsIsolationSettings.model_construct(
+        home=tmp_path, work_root=tmp_path / 'work', analysis_venv=tmp_path / 'analysis')
+    settings = Settings.model_construct(isolation=isolation)
+    monkeypatch.setattr(preflight.Settings, 'from_env', lambda: settings)
+    monkeypatch.setattr(windows_launcher, 'ensure_private_root', lambda p: p.mkdir(exist_ok=True))
+
+    def launch(*, cwd, argv, **kwargs):
+        if launch_fails:
+            raise OSError('Python launcher unavailable')
+        flags = ['-I', '-B', '-X', 'utf8', '-u']
+        return [sys.executable, *flags, '-c',
+                'import os,runpy,sys; os.chdir(sys.argv[1]); sys.argv=sys.argv[2:]; '
+                "runpy.run_path(sys.argv[0],run_name='__main__')", str(cwd), *argv[len(flags):]]
+
+    monkeypatch.setattr(windows_launcher, 'command', launch)
+    results = asyncio.run(preflight.check())
+
+    if launch_fails:
+        assert results['python'] == {'ok': False, 'runtime': 'isolated', 'error_type': 'OSError'}
+    else:
+        assert results['python'] == {'ok': True, 'runtime': 'isolated', 'error': None}

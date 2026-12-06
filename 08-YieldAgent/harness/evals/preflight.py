@@ -5,7 +5,7 @@ import os
 import uuid
 from dotenv import load_dotenv
 
-from harness.config import Settings
+from harness.config import Settings, WindowsIsolationSettings
 from harness.model import build_model
 from harness.store import HarnessStore
 from harness.runtime.process import ProcessRuntime
@@ -41,9 +41,22 @@ async def check():
     except Exception as exc:
         results["oracle"] = {"ok": False, "error_type": type(exc).__name__}
     try:
-        runtime = ProcessRuntime(isolation=settings.isolation,
-            run_id="preflight-" + uuid.uuid4().hex, principal_id=settings.principal, session_id="preflight")
-        result = await runtime.execute("emit_table(pd.DataFrame([{'value': 1}]))", {})
+        if isinstance(settings.isolation, WindowsIsolationSettings):
+            from types import SimpleNamespace
+            from harness.runtime.session_kernel import CellInput, SessionKernels
+
+            kernels = SessionKernels()
+            try:
+                observation = await kernels.execute(CellInput(code="emit_table(pd.DataFrame([{'value': 1}]))"),
+                    SimpleNamespace(settings=settings, run={"principal_id": settings.principal, "session_id": "preflight"}))
+                result = {"status": observation.status,
+                    "error": observation.summary if observation.status != "success" else None}
+            finally:
+                await kernels.close()
+        else:
+            runtime = ProcessRuntime(isolation=settings.isolation,
+                run_id="preflight-" + uuid.uuid4().hex, principal_id=settings.principal, session_id="preflight")
+            result = await runtime.execute("emit_table(pd.DataFrame([{'value': 1}]))", {})
         results["python"] = {"ok": result["status"] == "success", "runtime": "isolated",
             "error": result.get("error")}
     except Exception as exc:

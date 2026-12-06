@@ -12,7 +12,7 @@ from pydantic import Field
 from ..engine.tools.code_kernel import (
     DEFAULT_KERNEL_IDLE_TIMEOUT, DEFAULT_MAX_SESSION_KERNELS, KERNEL_RUNNER_SOURCE,
 )
-from ..isolation.backend import isolation_backend
+from ..isolation.backend import isolation_backend, prepare_isolated_run
 from ..tools.registry import ToolResult, ToolSpec
 from ..types import Contract
 from . import output_files
@@ -32,6 +32,7 @@ class SessionKernel:
     idle_timer: object = None
     active: asyncio.Task | None = None
     count: int = 0
+    sandbox: str | None = None
 
     async def start(self):
         # Ship the upstream runner and helpers through the verified launcher. The kernel
@@ -140,6 +141,11 @@ class SessionKernels:
             reset = args.reset and reused
             kernel.active = asyncio.current_task()
             try:
+                if kernel.sandbox is None:
+                    # Once per backend: prove the OS sandbox enforces its boundary before any cell runs.
+                    verified = await asyncio.to_thread(prepare_isolated_run, ctx.settings.isolation,
+                                                       kernel.backend.run_id, *owner)
+                    kernel.sandbox = verified['selected_sandbox']
                 if reset:
                     await kernel.stop()
                 if reset or not reused:
@@ -157,7 +163,7 @@ class SessionKernels:
                 payload = {'status': 'success' if success else 'error', 'output': output,
                            'exit_code': 0 if success else 1, 'tool_calls_made': 0,
                            'duration_seconds': round(time.monotonic() - started, 3),
-                           'kernel': {'mode': 'session', 'execution_count': kernel.count,
+                           'kernel': {'mode': 'session', 'execution_count': kernel.count, 'sandbox': kernel.sandbox,
                                       'reused': reused and not reset, 'state_reset': reset}}
                 data = await kernel.collect(directory) if success else {}
                 artifacts = [{'title': f'분석 차트 {i+1}', 'mime': 'text/html', 'data': plot}

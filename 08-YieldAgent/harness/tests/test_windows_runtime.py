@@ -111,6 +111,10 @@ def test_staged_programs_preserve_state_and_stream_excel(config, monkeypatch):
                 "import os,runpy,sys; os.chdir(sys.argv[1]); sys.argv=sys.argv[2:]; "
                 "runpy.run_path(sys.argv[0],run_name='__main__')", str(cwd), *argv[len(flags):]]
     monkeypatch.setattr(windows_launcher, "command", launch)
+    # The AppContainer token probe is the separate acceptance check named above.
+    from harness.runtime import session_kernel
+    monkeypatch.setattr(session_kernel, "prepare_isolated_run",
+                        lambda *args: {"selected_sandbox": "appcontainer"})
 
     async def exercise():
         ctx = SimpleNamespace(run={"principal_id": "user", "session_id": "chat"},
@@ -124,6 +128,7 @@ def test_staged_programs_preserve_state_and_stream_excel(config, monkeypatch):
             second = await kernels.execute(CellInput(code=
                 "points.to_excel(publish_directory / '웨이퍼 맵.xlsx', index=False)"), ctx)
             assert second.scope["execute_code"]["kernel"]["reused"]
+            assert second.scope["execute_code"]["kernel"]["sandbox"] == "appcontainer"
             file, = second.artifacts
             assert file["title"] == "웨이퍼 맵.xlsx"
             with file["data"] as stream:
